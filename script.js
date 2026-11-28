@@ -986,13 +986,29 @@ function renderVaultForm(vault) {
             if (pendingStore) {
                 const letter = pendingStore;
                 pendingStore = null;
-                await storeLetterPrivately(letter);
+
+                try {
+                    await storeLetterPrivately(letter);
+                } catch (storeError) {
+                    console.error("Store letter error:", storeError);
+                    alert(
+                        "Your private vault is ready, but this letter couldn't be stored: " +
+                        (storeError.message || "unknown error")
+                    );
+                }
             }
 
             await loadTab("private");
 
         } catch (error) {
             console.error("Vault error:", error);
+
+            // Vault already exists: show the unlock form instead.
+            if (error.code === "23505") {
+                await loadTab("private");
+                return;
+            }
+
             status.textContent = error.message || "Something went wrong.";
         } finally {
             submit.disabled = false;
