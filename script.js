@@ -714,6 +714,7 @@ function openLetterMenu(anchor, letter, tab) {
         ];
     } else if (tab === "private") {
         items = [
+            ["Unstore", "unstore", false],
             ["Delete forever", "purgePrivate", true]
         ];
     } else {
@@ -846,6 +847,46 @@ async function runLetterAction(action, letter) {
             }
 
             await storeLetterPrivately(letter);
+
+        } else if (action === "unstore") {
+
+            if (!letter.originalId) {
+                throw new Error("Couldn't find the original letter.");
+            }
+
+            // Put the letter back where it was (Received or Sent).
+            const column =
+                letter.side === "received"
+                    ? "recipient_status"
+                    : "sender_status";
+
+            const { data: restored, error: restoreError } =
+                await supabaseClient
+                    .from("confessions")
+                    .update({ [column]: "normal" })
+                    .eq("id", letter.originalId)
+                    .select("id");
+
+            if (restoreError) {
+                throw restoreError;
+            }
+
+            if (!restored || restored.length === 0) {
+                throw new Error("Couldn't restore this letter.");
+            }
+
+            // Only remove the private copy after the restore worked.
+            const { error: removeError } = await supabaseClient
+                .from("private_letters")
+                .delete()
+                .eq("id", letter.id)
+                .eq("owner_id", currentUser.id);
+
+            if (removeError) {
+                throw removeError;
+            }
+
+            await loadUnreadCount();
 
         } else if (action === "purgePrivate") {
 
@@ -1033,7 +1074,7 @@ async function renderPrivateLetters(myLoad) {
 
     const { data, error } = await supabaseClient
         .from("private_letters")
-        .select("id, iv, data, created_at")
+        .select("id, original_id, iv, data, created_at")
         .eq("owner_id", currentUser.id)
         .order("created_at", { ascending: false });
 
@@ -1074,6 +1115,7 @@ async function renderPrivateLetters(myLoad) {
             inboxList.appendChild(
                 renderCard({
                     id: row.id,
+                    originalId: row.original_id,
                     side: p.side,
                     message: p.message,
                     title: p.title,
