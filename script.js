@@ -682,16 +682,28 @@ function renderCard(letter, tab) {
 
 // ---------- 3-dot menu ----------
 
+let letterMenuAnchor = null;
+
 function closeLetterMenu() {
     if (letterMenu) {
         letterMenu.remove();
         letterMenu = null;
     }
+
+    letterMenuAnchor = null;
 }
 
 function openLetterMenu(anchor, letter, tab) {
 
+    // Clicking the same ⋯ button again closes its menu.
+    if (letterMenu && letterMenuAnchor === anchor) {
+        closeLetterMenu();
+        return;
+    }
+
     closeLetterMenu();
+
+    letterMenuAnchor = anchor;
 
     let items;
 
